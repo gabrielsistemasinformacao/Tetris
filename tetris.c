@@ -2,13 +2,13 @@
 #include <stdlib.h>
 #include <time.h>
 
-#define TAM_FILA 5   // Número fixo de peças na fila
-#define TAM_PILHA 3  // Capacidade máxima da pilha de reserva
+#define TAM_FILA 5   // Tamanho fixo da fila
+#define TAM_PILHA 3  // Capacidade máxima da pilha
 
-// -------------------- Estrutura de dados --------------------
+// Estrutura que representa uma peça de Tetris
 typedef struct {
-    char nome;  // Tipo da peça ('I', 'O', 'T', 'L')
-    int id;     // Identificador único da peça
+    char nome;  // Tipo ('I', 'O', 'T', 'L')
+    int id;     // Identificador único
 } Peca;
 
 // Estrutura da fila circular
@@ -19,13 +19,13 @@ typedef struct {
     int tamanho;
 } Fila;
 
-// Estrutura da pilha
+// Estrutura da pilha (topo dinâmico)
 typedef struct {
     Peca pecas[TAM_PILHA];
     int topo;
 } Pilha;
 
-// -------------------- Protótipos --------------------
+// ---------- PROTÓTIPOS ----------
 void inicializarFila(Fila *f);
 void inicializarPilha(Pilha *p);
 int filaVazia(Fila *f);
@@ -38,25 +38,27 @@ void empilhar(Pilha *p, Peca nova);
 Peca desempilhar(Pilha *p);
 void exibirEstado(Fila *f, Pilha *p);
 Peca gerarPeca();
+void trocarPeçaAtual(Fila *f, Pilha *p);
+void trocaMultipla(Fila *f, Pilha *p);
 
-// -------------------- Função principal --------------------
+// ---------- FUNÇÃO PRINCIPAL ----------
 int main() {
     Fila fila;
     Pilha pilha;
     int opcao;
-    srand(time(NULL));
 
+    srand(time(NULL));
     inicializarFila(&fila);
     inicializarPilha(&pilha);
 
-    // Inicializa a fila com 5 peças
+    // Preenche a fila com 5 peças iniciais
     for (int i = 0; i < TAM_FILA; i++) {
         enfileirar(&fila, gerarPeca());
     }
 
     do {
         printf("\n=========================================\n");
-        printf("       ESTADO ATUAL DAS PEÇAS\n");
+        printf("        ESTADO ATUAL DAS PEÇAS\n");
         printf("=========================================\n");
         exibirEstado(&fila, &pilha);
 
@@ -64,6 +66,9 @@ int main() {
         printf("1 - Jogar peça\n");
         printf("2 - Reservar peça\n");
         printf("3 - Usar peça reservada\n");
+        printf("4 - Trocar peça atual (fila <-> pilha)\n");
+        printf("5 - Troca múltipla (3 primeiras <-> 3 reservadas)\n");
+        printf("6 - Visualizar estado\n");
         printf("0 - Sair\n");
         printf("Escolha: ");
         scanf("%d", &opcao);
@@ -73,22 +78,20 @@ int main() {
                 if (!filaVazia(&fila)) {
                     Peca jogada = desenfileirar(&fila);
                     printf("\n>> Peça jogada: [%c %d]\n", jogada.nome, jogada.id);
-                    // Após jogar, gera nova peça e mantém a fila cheia
                     enfileirar(&fila, gerarPeca());
                 } else {
-                    printf("\n>> A fila está vazia!\n");
+                    printf("\n>> Fila vazia!\n");
                 }
                 break;
             }
 
-            case 2: { // Reservar peça (mover para a pilha)
+            case 2: { // Reservar peça
                 if (pilhaCheia(&pilha)) {
-                    printf("\n>> A pilha de reserva está cheia!\n");
+                    printf("\n>> Pilha cheia! Não é possível reservar mais peças.\n");
                 } else if (!filaVazia(&fila)) {
                     Peca reservada = desenfileirar(&fila);
                     empilhar(&pilha, reservada);
-                    printf("\n>> Peça [%c %d] reservada!\n", reservada.nome, reservada.id);
-                    // Reposição automática na fila
+                    printf("\n>> Peça [%c %d] movida da fila para a pilha de reserva.\n", reservada.nome, reservada.id);
                     enfileirar(&fila, gerarPeca());
                 }
                 break;
@@ -101,6 +104,21 @@ int main() {
                 } else {
                     printf("\n>> Nenhuma peça reservada disponível!\n");
                 }
+                break;
+            }
+
+            case 4: { // Trocar peça atual (fila <-> pilha)
+                trocarPeçaAtual(&fila, &pilha);
+                break;
+            }
+
+            case 5: { // Troca múltipla
+                trocaMultipla(&fila, &pilha);
+                break;
+            }
+
+            case 6: { // Mostrar estado
+                exibirEstado(&fila, &pilha);
                 break;
             }
 
@@ -117,52 +135,34 @@ int main() {
     return 0;
 }
 
-// -------------------- Implementação das Funções --------------------
+// ---------- FUNÇÕES AUXILIARES ----------
 
-// Inicializa a fila vazia
+// Inicializa fila
 void inicializarFila(Fila *f) {
     f->inicio = 0;
     f->fim = -1;
     f->tamanho = 0;
 }
 
-// Inicializa a pilha vazia
+// Inicializa pilha
 void inicializarPilha(Pilha *p) {
     p->topo = -1;
 }
 
-// Verifica se a fila está vazia
-int filaVazia(Fila *f) {
-    return f->tamanho == 0;
-}
+// Verificações básicas
+int filaVazia(Fila *f) { return f->tamanho == 0; }
+int filaCheia(Fila *f) { return f->tamanho == TAM_FILA; }
+int pilhaVazia(Pilha *p) { return p->topo == -1; }
+int pilhaCheia(Pilha *p) { return p->topo == TAM_PILHA - 1; }
 
-// Verifica se a fila está cheia
-int filaCheia(Fila *f) {
-    return f->tamanho == TAM_FILA;
-}
-
-// Verifica se a pilha está vazia
-int pilhaVazia(Pilha *p) {
-    return p->topo == -1;
-}
-
-// Verifica se a pilha está cheia
-int pilhaCheia(Pilha *p) {
-    return p->topo == TAM_PILHA - 1;
-}
-
-// Insere uma nova peça na fila (enqueue)
+// Operações da fila
 void enfileirar(Fila *f, Peca nova) {
-    if (filaCheia(f)) {
-        printf("Erro: Fila cheia.\n");
-        return;
-    }
+    if (filaCheia(f)) return;
     f->fim = (f->fim + 1) % TAM_FILA;
     f->pecas[f->fim] = nova;
     f->tamanho++;
 }
 
-// Remove uma peça da frente da fila (dequeue)
 Peca desenfileirar(Fila *f) {
     Peca removida = f->pecas[f->inicio];
     f->inicio = (f->inicio + 1) % TAM_FILA;
@@ -170,37 +170,30 @@ Peca desenfileirar(Fila *f) {
     return removida;
 }
 
-// Empilha uma peça no topo da pilha
+// Operações da pilha
 void empilhar(Pilha *p, Peca nova) {
-    if (pilhaCheia(p)) {
-        printf("Erro: Pilha cheia.\n");
-        return;
-    }
+    if (pilhaCheia(p)) return;
     p->pecas[++p->topo] = nova;
 }
 
-// Desempilha a peça do topo da pilha
 Peca desempilhar(Pilha *p) {
-    Peca removida = p->pecas[p->topo--];
-    return removida;
+    return p->pecas[p->topo--];
 }
 
-// Exibe o estado atual da fila e da pilha
+// Exibição do estado atual
 void exibirEstado(Fila *f, Pilha *p) {
     printf("\nFila de peças:\t");
-    if (filaVazia(f)) {
-        printf("[vazia]");
-    } else {
+    if (filaVazia(f)) printf("[vazia]");
+    else {
         for (int i = 0; i < f->tamanho; i++) {
             int idx = (f->inicio + i) % TAM_FILA;
             printf("[%c %d] ", f->pecas[idx].nome, f->pecas[idx].id);
         }
     }
 
-    printf("\nPilha de reserva\t(Topo -> Base): ");
-    if (pilhaVazia(p)) {
-        printf("[vazia]");
-    } else {
+    printf("\nPilha de reserva (Topo -> Base): ");
+    if (pilhaVazia(p)) printf("[vazia]");
+    else {
         for (int i = p->topo; i >= 0; i--) {
             printf("[%c %d] ", p->pecas[i].nome, p->pecas[i].id);
         }
@@ -208,12 +201,42 @@ void exibirEstado(Fila *f, Pilha *p) {
     printf("\n");
 }
 
-// Gera uma nova peça com tipo aleatório e ID único
+// Gera nova peça automaticamente
 Peca gerarPeca() {
-    static int proximoID = 0;  // contador global
+    static int proximoID = 0;
     char tipos[] = {'I', 'O', 'T', 'L'};
     Peca nova;
     nova.nome = tipos[rand() % 4];
     nova.id = proximoID++;
     return nova;
+}
+
+// Trocar peça atual da fila com topo da pilha
+void trocarPeçaAtual(Fila *f, Pilha *p) {
+    if (filaVazia(f) || pilhaVazia(p)) {
+        printf("\n>> Impossível trocar! Certifique-se de ter pelo menos 1 peça na fila e na pilha.\n");
+        return;
+    }
+    int idxFila = f->inicio;
+    Peca temp = f->pecas[idxFila];
+    f->pecas[idxFila] = p->pecas[p->topo];
+    p->pecas[p->topo] = temp;
+    printf("\n>> Peças trocadas entre a fila e a pilha!\n");
+}
+
+// Troca múltipla: 3 primeiras da fila ↔ 3 da pilha
+void trocaMultipla(Fila *f, Pilha *p) {
+    if (f->tamanho < 3 || p->topo < 2) {
+        printf("\n>> Troca múltipla não possível! Fila ou pilha com menos de 3 peças.\n");
+        return;
+    }
+
+    for (int i = 0; i < 3; i++) {
+        int idxFila = (f->inicio + i) % TAM_FILA;
+        Peca temp = f->pecas[idxFila];
+        f->pecas[idxFila] = p->pecas[p->topo - i];
+        p->pecas[p->topo - i] = temp;
+    }
+
+    printf("\n>> Troca múltipla realizada entre as três primeiras peças da fila e as três da pilha!\n");
 }
